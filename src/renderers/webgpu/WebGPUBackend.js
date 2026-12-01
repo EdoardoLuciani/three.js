@@ -1641,6 +1641,7 @@ class WebGPUBackend extends Backend {
 		if ( currentOcclusionQueryBuffer && currentOcclusionQueryObjects ) {
 
 			const occluded = new WeakSet();
+			const visible = new WeakSet();
 
 			occlusionData.currentOcclusionQueryObjects = null;
 			occlusionData.currentOcclusionQueryBuffer = null;
@@ -1650,15 +1651,22 @@ class WebGPUBackend extends Backend {
 			const buffer = currentOcclusionQueryBuffer.getMappedRange();
 			const results = new BigUint64Array( buffer );
 
+			// an object can own multiple queries if its draws are not consecutive. it is only
+			// occluded if none of them passed any samples
+
 			for ( let i = 0; i < currentOcclusionQueryObjects.length; i ++ ) {
 
 				const object = currentOcclusionQueryObjects[ i ];
 
-				if ( object !== undefined && results[ i ] === BigInt( 0 ) ) {
+				if ( object !== undefined && results[ i ] !== BigInt( 0 ) ) visible.add( object );
 
-					occluded.add( object );
+			}
 
-				}
+			for ( let i = 0; i < currentOcclusionQueryObjects.length; i ++ ) {
+
+				const object = currentOcclusionQueryObjects[ i ];
+
+				if ( object !== undefined && visible.has( object ) === false ) occluded.add( object );
 
 			}
 

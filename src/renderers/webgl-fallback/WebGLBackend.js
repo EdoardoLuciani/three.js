@@ -601,7 +601,7 @@ class WebGLBackend extends Backend {
 
 		if ( currentOcclusionQueries && currentOcclusionQueryObjects ) {
 
-			const occluded = new WeakSet();
+			const visible = new WeakSet();
 			const { gl } = this;
 
 			occlusionData.currentOcclusionQueryObjects = null;
@@ -620,7 +620,7 @@ class WebGLBackend extends Backend {
 
 					if ( gl.getQueryParameter( query, gl.QUERY_RESULT_AVAILABLE ) ) {
 
-						if ( gl.getQueryParameter( query, gl.QUERY_RESULT ) === 0 ) occluded.add( currentOcclusionQueryObjects[ i ] );
+						if ( gl.getQueryParameter( query, gl.QUERY_RESULT ) !== 0 ) visible.add( currentOcclusionQueryObjects[ i ] );
 
 						currentOcclusionQueries[ i ] = null;
 						gl.deleteQuery( query );
@@ -638,6 +638,19 @@ class WebGLBackend extends Backend {
 					requestAnimationFrame( check );
 
 				} else {
+
+					// an object can own multiple queries if its draws are not consecutive. it is only
+					// occluded if none of them passed any samples
+
+					const occluded = new WeakSet();
+
+					for ( let i = 0; i < currentOcclusionQueryObjects.length; i ++ ) {
+
+						const object = currentOcclusionQueryObjects[ i ];
+
+						if ( object !== undefined && visible.has( object ) === false ) occluded.add( object );
+
+					}
 
 					occlusionData.occluded = occluded;
 

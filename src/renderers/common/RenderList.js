@@ -185,7 +185,10 @@ class RenderList {
 		this.camera = camera;
 
 		/**
-		 * How many objects perform occlusion query tests.
+		 * An upper bound for the number of occlusion queries the render list needs.
+		 * The render items of an object can be drawn in different phases (e.g. a mesh
+		 * with opaque and transparent material groups), so each run of consecutive
+		 * draws of an occlusion tested object requires its own query.
 		 *
 		 * @type {number}
 		 * @default 0
@@ -199,18 +202,6 @@ class RenderList {
 		 * @default -1
 		 */
 		this.frameId = - 1;
-
-		/**
-		 * The last object that was counted for occlusion query testing. Used to
-		 * avoid counting an object more than once when it produces multiple render
-		 * items (e.g. a mesh with multiple material groups), since such an object
-		 * is covered by a single occlusion query.
-		 *
-		 * @private
-		 * @type {?Object3D}
-		 * @default null
-		 */
-		this._lastOcclusionObject = null;
 
 	}
 
@@ -314,18 +305,21 @@ class RenderList {
 
 		const renderItem = this.getNextRenderItem( object, geometry, material, groupOrder, z, group, clippingContext );
 
-		if ( object.occlusionTest === true && this._lastOcclusionObject !== object ) {
-
-			this.occlusionQueryCount ++;
-			this._lastOcclusionObject = object;
-
-		}
+		if ( object.occlusionTest === true ) this.occlusionQueryCount ++;
 
 		if ( material.transparent === true || material.transmission > 0 ||
 			( material.transmissionNode && material.transmissionNode.isNode ) ||
 			( material.backdropNode && material.backdropNode.isNode ) ) {
 
-			if ( needsDoublePass( material ) ) this.transparentDoublePass.push( renderItem );
+			if ( needsDoublePass( material ) ) {
+
+				this.transparentDoublePass.push( renderItem );
+
+				// the back side is drawn in a separate run
+
+				if ( object.occlusionTest === true ) this.occlusionQueryCount ++;
+
+			}
 
 			this.transparent.push( renderItem );
 
@@ -426,8 +420,6 @@ class RenderList {
 			resetRenderItem( renderItem );
 
 		}
-
-		this._lastOcclusionObject = null;
 
 	}
 
