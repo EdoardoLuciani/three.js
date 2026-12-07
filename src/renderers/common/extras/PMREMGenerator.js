@@ -10,6 +10,7 @@ import { Fn, int, uint, vec4 } from '../../../nodes/tsl/TSLBase.js';
 import { Color } from '../../../math/Color.js';
 import { floorPowerOfTwo } from '../../../math/MathUtils.js';
 import { Vector3 } from '../../../math/Vector3.js';
+import { Box3 } from '../../../math/Box3.js';
 import { Mesh } from '../../../objects/Mesh.js';
 import { BoxGeometry } from '../../../geometries/BoxGeometry.js';
 import { CubeCamera } from '../../../cameras/CubeCamera.js';
@@ -44,6 +45,7 @@ const INTEGRATION_LEVELS = 3;
 
 const _origin = /*@__PURE__*/ new Vector3();
 const _clearColor = /*@__PURE__*/ new Color();
+const _faces = /*@__PURE__*/ new Box3( new Vector3(), new Vector3() );
 
 // maps materials to their uniforms dictionary
 
@@ -505,6 +507,15 @@ class PMREMGenerator {
 				integrationUniforms.roughness.value = roughness;
 
 				this._renderCube( pmremTarget, lod, this._integrationMaterial );
+
+			} else if ( roughness === 0 && this._renderer.backend.isWebGPUBackend === true ) {
+
+				// The mirror level samples the source at its texel centers, so copy all six faces instead.
+				// Initialize the target first: a fresh cube target would otherwise be recreated by its first render.
+				_faces.max.set( size, size, 6 );
+
+				this._renderer.initRenderTarget( pmremTarget );
+				this._renderer.copyTextureToTexture( this._sourceTarget.texture, pmremTarget.texture, _faces );
 
 			} else {
 
